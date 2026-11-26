@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fair Split Calculator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 40px 20px; margin: 0; }
+    .app { width: 100%; max-width: 440px; background: #1e293b; padding: 24px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; color: #38bdf8; }
+    p.sub { font-size: 0.85rem; color: #94a3b8; margin: 0 0 20px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; min-width: 0; }
+    button { background: #38bdf8; color: #0f172a; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #334155; color: #f8fafc; width: 100%; margin-top: 8px; }
+    ul { list-style: none; padding: 0; margin: 16px 0; }
+    li { background: #0f172a; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; font-size: 0.95rem; }
+    .results { margin-top: 20px; padding-top: 16px; border-top: 1px solid #334155; }
+    .transfer { background: #0284c7; color: #fff; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Fair Split Calculator</h1>
+    <p class="sub">Add who paid what—get the fewest transfers to settle up.</p>
+    <div class="row">
+      <input type="text" id="person" placeholder="Name (e.g., Alex)" />
+      <input type="number" id="amount" placeholder="Paid (e.g., 120)" min="0" step="0.01" />
+      <button onclick="addExpense()">Add</button>
+    </div>
+    <ul id="expenseList"></ul>
+    <button class="secondary" onclick="clearAll()">Clear All</button>
+    <div class="results" id="results"></div>
+  </div>
+
+  <script>
+    let entries = [];
+    function addExpense() {
+      const name = document.getElementById('person').value.trim();
+      const amt = parseFloat(document.getElementById('amount').value);
+      if (!name || isNaN(amt) || amt < 0) return;
+      const existing = entries.find(e => e.name.toLowerCase() === name.toLowerCase());
+      if (existing) existing.paid += amt;
+      else entries.push({ name, paid: amt });
+      document.getElementById('person').value = '';
+      document.getElementById('amount').value = '';
+      render();
+    }
+    function clearAll() { entries = []; render(); }
+    function render() {
+      const list = document.getElementById('expenseList');
+      list.innerHTML = entries.map(e => `<li><span>${e.name}</span><span>${e.paid.toFixed(2)}</span></li>`).join('');
+      const res = document.getElementById('results');
+      if (entries.length < 2) { res.innerHTML = ''; return; }
+
+      const total = entries.reduce((sum, e) => sum + e.paid, 0);
+      const share = total / entries.length;
+      let debtors = [], creditors = [];
+      entries.forEach(e => {
+        const diff = +(e.paid - share).toFixed(2);
+        if (diff < -0.01) debtors.push({ name: e.name, amt: -diff });
+        else if (diff > 0.01) creditors.push({ name: e.name, amt: diff });
+      });
+
+      let transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amt, creditors[j].amt);
+        transfers.push(`<div class="transfer">${debtors[i].name} pays ${creditors[j].name} <strong>${pay.toFixed(2)}</strong></div>`);
+        debtors[i].amt -= pay; creditors[j].amt -= pay;
+        if (debtors[i].amt < 0.01) i++;
+        if (creditors[j].amt < 0.01) j++;
+      }
+      res.innerHTML = `<p class="sub">Total: ${total.toFixed(2)} (${share.toFixed(2)} each)</p>` +
+        (transfers.length ? transfers.join('') : '<div class="transfer">Everyone is already settled up!</div>');
+    }
+  </script>
+</body>
+</html>
